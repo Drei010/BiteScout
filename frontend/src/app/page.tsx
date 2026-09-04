@@ -7,7 +7,7 @@ import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import type { RestaurantResult, SearchResponse } from "@/lib/types";
 
-gsap.registerPlugin(ScrollTrigger);
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 type Ingredient = {
   id: "bun" | "lettuce" | "onion" | "cheese" | "patty";
@@ -97,36 +97,43 @@ function formatResults(data: SearchResponse) {
 }
 
 function BurgerReveal() {
-  const root = useRef<HTMLDivElement>(null);
-  const videoSrc = "/videos/burger-split.mp4";
+  const root = useRef<HTMLElement>(null);
+  const videoSrc = "/videos/burger-together-scroll.mp4";
 
   useGSAP(() => {
     const isMobile = window.matchMedia("(max-width: 800px)").matches;
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReducedMotion) return;
+    if (prefersReducedMotion) {
+      root.current?.setAttribute("data-reduced-motion", "true");
+      return;
+    }
 
     const video = root.current?.querySelector<HTMLVideoElement>("[data-burger-video]");
+    const heading = root.current?.querySelector<HTMLElement>("[data-reveal-heading]");
+    const copy = root.current?.querySelector<HTMLElement>("[data-reveal-copy]");
+    const instruction = root.current?.querySelector<HTMLElement>("[data-reveal-instruction]");
+    if (!video || !heading || !copy || !instruction) return;
 
     const timeline = gsap.timeline({
       defaults: { ease: "none" },
       scrollTrigger: {
         anticipatePin: 1,
-        end: isMobile ? "+=700" : "+=900",
+        end: () => `+=${Math.round(window.innerHeight * (isMobile ? 1.5 : 2.25))}`,
         invalidateOnRefresh: true,
         pin: true,
-        scrub: 1.15,
+        scrub: 0.8,
         start: "top top",
         trigger: root.current,
       },
     });
 
-    timeline.to({}, { duration: 1 });
+    timeline.fromTo(heading, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.14 }, 0);
+    timeline.to(copy, { "--copy-progress": "100%", duration: 1 }, 0);
+    timeline.to(instruction, { opacity: 0, y: -8, duration: 0.15 }, 0);
 
     timeline.eventCallback("onUpdate", () => {
-      if (video?.readyState && Number.isFinite(video.duration)) {
-        const start = Math.min(2, video.duration);
-        const end = Math.min(4, video.duration);
-        video.currentTime = start + timeline.progress() * (end - start);
+      if (video.readyState && Number.isFinite(video.duration)) {
+        video.currentTime = timeline.progress() * Math.max(0, video.duration - 1 / 24);
       }
     });
 
@@ -134,30 +141,28 @@ function BurgerReveal() {
   }, { scope: root });
 
   return (
-    <section className="burger-reveal-section" ref={root}>
+    <section className="burger-reveal-section" ref={root} aria-labelledby="burger-reveal-heading">
       <div className="burger-reveal-copy">
         <p className="eyebrow">Built one layer at a time</p>
-        <h2>Watch the good stuff <em>come apart.</em></h2>
-        <p>Scroll slowly. The stack separates in sequence, turning a craving into a close-up.</p>
-        <span className="reveal-instruction">Keep scrolling <span aria-hidden="true">↓</span></span>
+        <h2 id="burger-reveal-heading" data-reveal-heading>Watch the good stuff <em>come together.</em></h2>
+        <p className="reveal-copy-text" data-reveal-copy>A toasted bun. Crisp greens. Sharp onion. Melted cheese. A hard-seared patty. Every layer earns its place before the whole bite comes together.</p>
+        <span className="reveal-instruction" data-reveal-instruction>Keep scrolling <span aria-hidden="true">↓</span></span>
       </div>
       <div className="burger-reveal-stage">
-        <div className="reveal-grid" aria-hidden="true" />
+        <Image className="burger-reveal-poster" src="/images/burger/burger-together-final.webp" alt="" fill sizes="(max-width: 800px) 90vw, 58vw" aria-hidden="true" />
         <video
           className="burger-native-video"
           data-burger-video
           muted
           playsInline
           preload="auto"
-          poster="/images/burger/reference.webp"
+          poster="/images/burger/burger-together-start.webp"
           src={videoSrc}
           onLoadedMetadata={(event) => {
-            event.currentTarget.currentTime = Math.min(2, event.currentTarget.duration);
+            event.currentTarget.currentTime = 0;
           }}
           aria-hidden="true"
         />
-        <div className="reveal-endpoint endpoint-start">assembled</div>
-        <div className="reveal-endpoint endpoint-end">every layer matters</div>
       </div>
     </section>
   );
