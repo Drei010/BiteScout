@@ -98,7 +98,7 @@ em { color: var(--orange); font-style: normal; }
 .burger-reveal-copy em { color: var(--orange); }
 .reveal-copy-text { --copy-progress: 0%; background: linear-gradient(to bottom, var(--paper) 0 calc(var(--copy-progress) - 2%), var(--orange) calc(var(--copy-progress) - 2%) var(--copy-progress), rgba(247, 242, 233, .3) var(--copy-progress) 100%); background-clip: text; -webkit-background-clip: text; color: transparent; font-size: 1rem; line-height: 1.45; max-width: 320px; }
 .reveal-instruction { color: var(--paper); display: inline-block; font-size: .65rem; font-weight: 800; letter-spacing: .1em; margin-top: 44px; text-transform: uppercase; }.reveal-instruction span { color: var(--orange); font-size: 1.1rem; margin-left: 10px; }
-.burger-reveal-stage { align-items: center; background: radial-gradient(circle at 50% 48%, rgba(240, 127, 79, .18), transparent 42%), var(--deep); display: flex; justify-content: center; min-height: 680px; overflow: hidden; perspective: 1200px; position: relative; }
+.burger-reveal-stage { align-items: center; background: var(--deep); display: flex; isolation: isolate; justify-content: center; min-height: 680px; overflow: hidden; perspective: 1200px; position: relative; }
 .burger-reveal-poster { display: none; mix-blend-mode: screen; object-fit: contain; }
 .burger-native-video { filter: saturate(.92) contrast(1.06); height: 90%; inset: 5% 0; mix-blend-mode: screen; object-fit: contain; opacity: .95; pointer-events: none; position: absolute; width: 100%; z-index: 1; }
 .finder-section { align-items: center; background: var(--orange); color: var(--ink); max-width: none; padding-left: max(5vw, calc((100vw - 1150px) / 2)); padding-right: max(5vw, calc((100vw - 1150px) / 2)); }
