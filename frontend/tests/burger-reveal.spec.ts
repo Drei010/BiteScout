@@ -1,47 +1,54 @@
 import { expect, test, type Page } from "@playwright/test";
 
-async function waitForVideo(page: Page) {
-  await page.waitForFunction(() => {
-    const video = document.querySelector<HTMLVideoElement>("[data-burger-video]");
-    return Boolean(video && video.readyState >= 1 && Number.isFinite(video.duration));
-  });
+async function scrollToProgress(page: Page, progress: number) {
+  await page.locator(".pin-spacer").evaluate((spacer, progress) => {
+    const start = spacer.getBoundingClientRect().top + window.scrollY;
+    const distance = parseFloat(getComputedStyle(spacer).paddingBottom);
+    window.scrollTo({ top: start + distance * progress, behavior: "instant" });
+  }, progress);
 }
 
-test("burger assembly scrubs with scroll", async ({ page }, testInfo) => {
+async function waitForFrame(page: Page, progress: number) {
+  await page.waitForFunction((progress) => {
+    const video = document.querySelector<HTMLVideoElement>("[data-burger-video]");
+    return video && video.readyState >= 2 && !video.seeking &&
+      Math.abs(video.currentTime - video.duration * progress) < 1 / 24;
+  }, progress);
+}
+
+test("burger assembly scrubs in both directions", async ({ page }, testInfo) => {
   await page.goto("/");
-  const section = page.locator(".burger-reveal-section");
-  const video = page.locator("[data-burger-video]");
-  await section.scrollIntoViewIfNeeded();
-  await page.evaluate(() => {
-    document.documentElement.style.scrollBehavior = "auto";
-    const target = document.querySelector<HTMLElement>(".burger-reveal-section");
-    if (target) window.scrollTo(0, target.getBoundingClientRect().top + window.scrollY);
-  });
-  await page.waitForTimeout(100);
-  await waitForVideo(page);
-  await page.locator(".pin-spacer").waitFor();
-  await page.screenshot({ path: testInfo.outputPath(`${testInfo.project.name}-burger-start.png`), fullPage: false });
+  for (const [stage, progress] of [["start", 0], ["middle", 0.5], ["end", 1], ["reverse", 0]] as const) {
+    await scrollToProgress(page, progress);
+    await waitForFrame(page, progress);
+    await page.screenshot({ path: testInfo.outputPath(`${testInfo.project.name}-burger-${stage}.png`) });
+  }
 
-  const start = await video.evaluate((element) => element.currentTime);
-  await page.evaluate((distance) => window.scrollBy(0, distance), testInfo.project.name === "webkit-mobile" ? 420 : 850);
-  await page.waitForTimeout(450);
-  const middle = await video.evaluate((element) => element.currentTime);
-  await page.screenshot({ path: testInfo.outputPath(`${testInfo.project.name}-burger-middle.png`), fullPage: false });
-
-  await page.evaluate((distance) => window.scrollBy(0, distance), testInfo.project.name === "webkit-mobile" ? 700 : 1200);
-  await page.waitForTimeout(450);
-  const end = await video.evaluate((element) => element.currentTime);
-  await page.screenshot({ path: testInfo.outputPath(`${testInfo.project.name}-burger-end.png`), fullPage: false });
-
-  expect(middle).toBeGreaterThan(start + 0.2);
-  expect(end).toBeGreaterThan(middle);
-  expect(end).toBeGreaterThan(4.5);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
 });
 
-test.describe("reduced motion", () => {
-  test.use({ reducedMotion: "reduce" });
+test("small scrolls within the first frame leave the video in place", async ({ page }) => {
+  await page.goto("/");
+  await waitForFrame(page, 0);
+  await scrollToProgress(page, 0.002);
+  await expect(page.locator("[data-reveal-copy]")).not.toHaveCSS("--copy-progress", "0%");
+  await expect(page.locator("[data-burger-video]")).toHaveJSProperty("currentTime", 0);
+});
 
+test("a late video load catches up to the scroll position", async ({ page }) => {
+  const load = Promise.withResolvers<void>();
+  await page.route("**/burger-together-scroll.mp4", async (route) => {
+    await load.promise;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await scrollToProgress(page, 0.5);
+  await expect(page.locator("[data-reveal-copy]")).toHaveCSS("--copy-progress", /^(49|50)(\.\d+)?%$/);
+  load.resolve();
+  await waitForFrame(page, 0.5);
+});
+
+test.describe("reduced motion", () => {
   test("shows the completed burger without pinning", async ({ page }, testInfo) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");

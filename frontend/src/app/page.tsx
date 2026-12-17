@@ -131,13 +131,27 @@ function BurgerReveal() {
     timeline.to(copy, { "--copy-progress": "100%", duration: 1 }, 0);
     timeline.to(instruction, { opacity: 0, y: -8, duration: 0.15 }, 0);
 
-    timeline.eventCallback("onUpdate", () => {
-      if (video.readyState && Number.isFinite(video.duration)) {
-        video.currentTime = timeline.progress() * Math.max(0, video.duration - 1 / 24);
-      }
-    });
+    const fps = 24;
+    let requestedFrame = Math.floor(video.currentTime * fps);
+    const syncFrame = () => {
+      if (video.seeking || !Number.isFinite(video.duration)) return;
+      const frame = Math.round(timeline.progress() * (video.duration * fps - 1));
+      if (frame === requestedFrame) return;
+      requestedFrame = frame;
+      // Seek inside the frame so timestamp rounding can't show the previous one.
+      video.currentTime = (frame + 0.5) / fps;
+    };
 
-    return () => timeline.kill();
+    timeline.eventCallback("onUpdate", syncFrame);
+    video.addEventListener("loadedmetadata", syncFrame);
+    video.addEventListener("seeked", syncFrame);
+    syncFrame();
+
+    return () => {
+      video.removeEventListener("loadedmetadata", syncFrame);
+      video.removeEventListener("seeked", syncFrame);
+      timeline.kill();
+    };
   }, { scope: root });
 
   return (
@@ -158,9 +172,6 @@ function BurgerReveal() {
           preload="auto"
           poster="/images/burger/burger-together-start.webp"
           src={videoSrc}
-          onLoadedMetadata={(event) => {
-            event.currentTarget.currentTime = 0;
-          }}
           aria-hidden="true"
         />
       </div>
