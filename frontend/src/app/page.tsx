@@ -2,12 +2,8 @@
 
 import Image from "next/image";
 import { FormEvent, useEffect, useRef, useState } from "react";
-import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import BurgerReveal from "@/components/burger-reveal";
 import type { RestaurantResult, SearchResponse } from "@/lib/types";
-
-gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 type Ingredient = {
   id: "bun" | "lettuce" | "onion" | "cheese" | "patty";
@@ -94,89 +90,6 @@ function formatResults(data: SearchResponse) {
   if ("error" in data) return data.error;
   if ("message" in data) return data.message;
   return (data as RestaurantResult[]).map((result) => result.name).join(" · ");
-}
-
-function BurgerReveal() {
-  const root = useRef<HTMLElement>(null);
-  const videoSrc = "/videos/burger-together-scroll.mp4";
-
-  useGSAP(() => {
-    const isMobile = window.matchMedia("(max-width: 800px)").matches;
-    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReducedMotion) {
-      root.current?.setAttribute("data-reduced-motion", "true");
-      return;
-    }
-
-    const video = root.current?.querySelector<HTMLVideoElement>("[data-burger-video]");
-    const heading = root.current?.querySelector<HTMLElement>("[data-reveal-heading]");
-    const copy = root.current?.querySelector<HTMLElement>("[data-reveal-copy]");
-    const instruction = root.current?.querySelector<HTMLElement>("[data-reveal-instruction]");
-    if (!video || !heading || !copy || !instruction) return;
-
-    const timeline = gsap.timeline({
-      defaults: { ease: "none" },
-      scrollTrigger: {
-        anticipatePin: 1,
-        end: () => `+=${Math.round(window.innerHeight * (isMobile ? 1.5 : 2.25))}`,
-        invalidateOnRefresh: true,
-        pin: true,
-        scrub: 0.8,
-        start: "top top",
-        trigger: root.current,
-      },
-    });
-
-    timeline.fromTo(heading, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.14 }, 0);
-    timeline.to(copy, { "--copy-progress": "100%", duration: 1 }, 0);
-    timeline.to(instruction, { opacity: 0, y: -8, duration: 0.15 }, 0);
-
-    const fps = 24;
-    let requestedFrame = Math.floor(video.currentTime * fps);
-    const syncFrame = () => {
-      if (video.seeking || !Number.isFinite(video.duration)) return;
-      const frame = Math.round(timeline.progress() * (video.duration * fps - 1));
-      if (frame === requestedFrame) return;
-      requestedFrame = frame;
-      // Seek inside the frame so timestamp rounding can't show the previous one.
-      video.currentTime = (frame + 0.5) / fps;
-    };
-
-    timeline.eventCallback("onUpdate", syncFrame);
-    video.addEventListener("loadedmetadata", syncFrame);
-    video.addEventListener("seeked", syncFrame);
-    syncFrame();
-
-    return () => {
-      video.removeEventListener("loadedmetadata", syncFrame);
-      video.removeEventListener("seeked", syncFrame);
-      timeline.kill();
-    };
-  }, { scope: root });
-
-  return (
-    <section className="burger-reveal-section" ref={root} aria-labelledby="burger-reveal-heading">
-      <div className="burger-reveal-copy">
-        <p className="eyebrow">Built one layer at a time</p>
-        <h2 id="burger-reveal-heading" data-reveal-heading>Watch the good stuff <em>come together.</em></h2>
-        <p className="reveal-copy-text" data-reveal-copy>A toasted bun. Crisp greens. Sharp onion. Melted cheese. A hard-seared patty. Every layer earns its place before the whole bite comes together.</p>
-        <span className="reveal-instruction" data-reveal-instruction>Keep scrolling <span aria-hidden="true">↓</span></span>
-      </div>
-      <div className="burger-reveal-stage">
-        <Image className="burger-reveal-poster" src="/images/burger/burger-together-final.webp" alt="" fill sizes="(max-width: 800px) 90vw, 58vw" aria-hidden="true" />
-        <video
-          className="burger-native-video"
-          data-burger-video
-          muted
-          playsInline
-          preload="auto"
-          poster="/images/burger/burger-together-start.webp"
-          src={videoSrc}
-          aria-hidden="true"
-        />
-      </div>
-    </section>
-  );
 }
 
 function Finder() {
@@ -282,7 +195,7 @@ export default function Home() {
           <p className="hero-description">BiteScout turns a craving into a shortlist of places worth leaving the house for.</p>
           <div className="hero-actions">
             <a className="button button-dark" href="#finder">Find my next bite <span aria-hidden="true">↗</span></a>
-            <a className="text-link" href="#ingredients">See the stack <span aria-hidden="true">↓</span></a>
+            <a className="text-link" href="#burger">See the stack <span aria-hidden="true">↓</span></a>
           </div>
         </div>
         <div className="hero-art" aria-hidden="true">
